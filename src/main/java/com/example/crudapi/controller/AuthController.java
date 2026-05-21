@@ -5,6 +5,8 @@ import com.example.crudapi.dto.VerifyOtpRequest;
 import com.example.crudapi.dto.VerifyOtpResponse;
 import com.example.crudapi.model.User;
 import com.example.crudapi.repository.UserRepository;
+import com.example.crudapi.security.AuthPrincipal;
+import com.example.crudapi.security.JwtService;
 import com.google.firebase.FirebaseApp;
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.auth.FirebaseAuthException;
@@ -13,16 +15,12 @@ import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
-
-import java.util.Base64;
-import java.util.Optional;
-import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/auth")
@@ -32,6 +30,9 @@ public class AuthController {
 
     @Autowired
     private UserRepository userRepository;
+
+    @Autowired
+    private JwtService jwtService;
 
     @PostMapping("/verify-otp")
     public ResponseEntity<VerifyOtpResponse> verifyOtp(@Valid @RequestBody VerifyOtpRequest request) {
@@ -64,38 +65,19 @@ public class AuthController {
         });
         userRepository.save(user);
 
-        String token = Base64.getEncoder()
-                .encodeToString((user.getPhone() + ":" + UUID.randomUUID()).getBytes());
+        String token = jwtService.issue(user.getId(), user.getPhone(), user.getRole());
 
         return ResponseEntity.ok(new VerifyOtpResponse(
                 user.getPhone(), user.getRole(), token, "Login successful"));
     }
 
     @GetMapping("/me")
-    public ResponseEntity<?> me(@RequestHeader(value = "Authorization", required = false) String authHeader) {
-        Optional<String> phone = phoneFromAuthHeader(authHeader);
-        if (phone.isEmpty()) {
+    public ResponseEntity<?> me(Authentication authentication) {
+        if (authentication == null || !(authentication.getPrincipal() instanceof AuthPrincipal p)) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
         }
-        return userRepository.findByPhone(phone.get())
+        return userRepository.findById(p.id())
                 .<ResponseEntity<?>>map(u -> ResponseEntity.ok(new MeResponse(u.getId(), u.getPhone(), u.getRole())))
                 .orElseGet(() -> ResponseEntity.status(HttpStatus.UNAUTHORIZED).build());
-    }
-
-    // Token shape produced by /verify-otp is Base64("<phone>:<uuid>") — a placeholder,
-    // not a signed token. We only need the phone half to look the user up.
-    private static Optional<String> phoneFromAuthHeader(String authHeader) {
-        if (authHeader == null || !authHeader.startsWith("Bearer ")) return Optional.empty();
-        String token = authHeader.substring("Bearer ".length()).trim();
-        if (token.isEmpty()) return Optional.empty();
-        try {
-            String decoded = new String(Base64.getDecoder().decode(token));
-            int sep = decoded.indexOf(':');
-            if (sep <= 0) return Optional.empty();
-            String phone = decoded.substring(0, sep);
-            return phone.isBlank() ? Optional.empty() : Optional.of(phone);
-        } catch (IllegalArgumentException e) {
-            return Optional.empty();
-        }
     }
 }
