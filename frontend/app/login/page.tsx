@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import type { ConfirmationResult } from 'firebase/auth';
 import { api, auth } from '@/lib/api';
@@ -25,10 +25,17 @@ export default function LoginPage() {
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [session, setSession] = useState<ReturnType<typeof auth.read>>(null);
+  const recaptchaHostRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     setSession(auth.read());
-    return () => resetRecaptcha();
+    const host = recaptchaHostRef.current;
+    if (host && !document.getElementById(RECAPTCHA_CONTAINER_ID)) {
+      const child = document.createElement('div');
+      child.id = RECAPTCHA_CONTAINER_ID;
+      host.appendChild(child);
+    }
+    return () => resetRecaptcha(RECAPTCHA_CONTAINER_ID);
   }, []);
 
   async function send(e: React.FormEvent) {
@@ -44,7 +51,7 @@ export default function LoginPage() {
       setStep('otp');
     } catch (e) {
       setErr(e instanceof Error ? e.message : String(e));
-      resetRecaptcha();
+      resetRecaptcha(RECAPTCHA_CONTAINER_ID);
     } finally {
       setBusy(false);
     }
@@ -87,7 +94,7 @@ export default function LoginPage() {
     setOtp('');
     setConfirmation(null);
     setInfo(null);
-    resetRecaptcha();
+    resetRecaptcha(RECAPTCHA_CONTAINER_ID);
   }
 
   return (
@@ -126,8 +133,9 @@ export default function LoginPage() {
         <form
           onSubmit={send}
           className="rounded-xl border border-white/10 bg-white/[0.03] p-5 space-y-4"
+          suppressHydrationWarning
         >
-          <label className="block">
+          <label className="block" suppressHydrationWarning>
             <span className="text-sm text-slate-300">Phone number</span>
             <input
               value={phone}
@@ -151,11 +159,12 @@ export default function LoginPage() {
         <form
           onSubmit={verify}
           className="rounded-xl border border-white/10 bg-white/[0.03] p-5 space-y-4"
+          suppressHydrationWarning
         >
           <div className="text-sm text-slate-400">
             OTP sent to <span className="text-white">{phone}</span>
           </div>
-          <label className="block">
+          <label className="block" suppressHydrationWarning>
             <span className="text-sm text-slate-300">6-digit code</span>
             <input
               value={otp}
@@ -174,7 +183,7 @@ export default function LoginPage() {
               onClick={() => {
                 setStep('phone');
                 setConfirmation(null);
-                resetRecaptcha();
+                resetRecaptcha(RECAPTCHA_CONTAINER_ID);
               }}
               className="rounded-md bg-white/5 hover:bg-white/10 px-4 py-2 text-sm text-slate-200"
             >
@@ -191,7 +200,7 @@ export default function LoginPage() {
         </form>
       )}
 
-      <div id={RECAPTCHA_CONTAINER_ID} />
+      <div ref={recaptchaHostRef} />
 
       {info && (
         <div className="rounded-md border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-300">

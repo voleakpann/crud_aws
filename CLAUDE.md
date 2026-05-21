@@ -77,3 +77,4 @@ Both backends expose:
 - OpenAPI JSON at `/api-docs`
 
 Configured via `springdoc-openapi` (Java) and `@nestjs/swagger` (Node).
+

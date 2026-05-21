@@ -1,4 +1,4 @@
-const BASE = process.env.NEXT_PUBLIC_API_BASE_URL ?? 'http://localhost:8081';
+const BASE = process.env.NEXT_PUBLIC_API_BASE_URL ?? 'http://localhost:8080';
 
 export type Item = {
   id: number;
@@ -53,13 +53,28 @@ export const api = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ idToken }),
     }).then(async (res) => {
-      const body = await res.json();
-      return { ok: res.ok, ...body } as {
-        ok: boolean;
+      const raw = await res.text();
+      let body: Partial<{
         phone: string;
         role: Role;
         token: string | null;
         message: string;
+      }> = {};
+      if (raw) {
+        try {
+          body = JSON.parse(raw);
+        } catch {
+          body = { message: raw.slice(0, 500) || `HTTP ${res.status}` };
+        }
+      } else {
+        body = { message: `HTTP ${res.status}` };
+      }
+      return {
+        ok: res.ok,
+        phone: body.phone ?? '',
+        role: (body.role ?? null) as Role,
+        token: body.token ?? null,
+        message: body.message ?? '',
       };
     }),
   me: () =>

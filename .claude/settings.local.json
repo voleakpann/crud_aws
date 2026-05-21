@@ -1,14 +1,12 @@
 {
   "permissions": {
     "allow": [
-      "Bash(git -C /d/STUDY/API/API_Swigger log --oneline -10)"
+      "Bash(git -C /d/STUDY/API/API_Swigger log --oneline -10)",
+      "Bash(npm run *)",
+      "Bash(curl -s -o /dev/null -w \"GET / on :3000 → %{http_code}\\\\n\" http://localhost:3000)",
+      "Bash(curl -s -o /dev/null -w \"GET /api/items on :8081 → %{http_code}\\\\n\" http://localhost:8081/api/items)",
+      "Bash(where java *)",
+      "Read(//c/Users/ksg-usrr/.jdks/**)"
     ]
   }
 }
-
-
-
-
-
-
-
