@@ -1,5 +1,6 @@
 package com.example.crudapi.controller;
 
+import com.example.crudapi.dto.MeResponse;
 import com.example.crudapi.dto.VerifyOtpRequest;
 import com.example.crudapi.dto.VerifyOtpResponse;
 import com.example.crudapi.model.User;
@@ -12,18 +13,19 @@ import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.CrossOrigin;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.Base64;
+import java.util.Optional;
 import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/auth")
-@CrossOrigin(origins = "*")
 public class AuthController {
 
     private static final String DEFAULT_ROLE = "EMPLOYEE";
@@ -67,5 +69,33 @@ public class AuthController {
 
         return ResponseEntity.ok(new VerifyOtpResponse(
                 user.getPhone(), user.getRole(), token, "Login successful"));
+    }
+
+    @GetMapping("/me")
+    public ResponseEntity<?> me(@RequestHeader(value = "Authorization", required = false) String authHeader) {
+        Optional<String> phone = phoneFromAuthHeader(authHeader);
+        if (phone.isEmpty()) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        }
+        return userRepository.findByPhone(phone.get())
+                .<ResponseEntity<?>>map(u -> ResponseEntity.ok(new MeResponse(u.getId(), u.getPhone(), u.getRole())))
+                .orElseGet(() -> ResponseEntity.status(HttpStatus.UNAUTHORIZED).build());
+    }
+
+    // Token shape produced by /verify-otp is Base64("<phone>:<uuid>") — a placeholder,
+    // not a signed token. We only need the phone half to look the user up.
+    private static Optional<String> phoneFromAuthHeader(String authHeader) {
+        if (authHeader == null || !authHeader.startsWith("Bearer ")) return Optional.empty();
+        String token = authHeader.substring("Bearer ".length()).trim();
+        if (token.isEmpty()) return Optional.empty();
+        try {
+            String decoded = new String(Base64.getDecoder().decode(token));
+            int sep = decoded.indexOf(':');
+            if (sep <= 0) return Optional.empty();
+            String phone = decoded.substring(0, sep);
+            return phone.isBlank() ? Optional.empty() : Optional.of(phone);
+        } catch (IllegalArgumentException e) {
+            return Optional.empty();
+        }
     }
 }
