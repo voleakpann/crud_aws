@@ -6,7 +6,7 @@ import {
   signInWithPhoneNumber,
   type Auth,
   type ConfirmationResult,
-} from 'firebase/auth';
+} from 'firebase/auth';                                                                                                                                                      
 
 const firebaseConfig = {
   apiKey:
