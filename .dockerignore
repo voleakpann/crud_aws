@@ -1,0 +1,55 @@
+# Java build outputs — Dockerfile rebuilds them inside the container
+target/
+*.jar
+*.war
+
+# Git metadata — not needed for the build, can be large
+.git/
+.gitignore
+.gitattributes
+
+# CI config — only meaningful on GitHub, never inside the image
+.github/
+
+# IDE / editor folders
+.idea/
+.vscode/
+*.iml
+*.iws
+*.ipr
+.classpath
+.project
+.settings/
+
+# OS noise
+.DS_Store
+Thumbs.db
+
+# Other backends/frontends in this repo — Dockerfile only builds the Java app
+frontend/
+node/
+node_modules/
+package.json
+package-lock.json
+yarn.lock
+
+# Docs — not needed at runtime
+*.md
+LICENSE
+
+# Local secrets that must never end up inside an image
+.env
+.env.*
+.secrets/
+serviceAccountKey.json
+firebase-admin*.json
+*-firebase-adminsdk-*.json
+application-local.properties
+
+# Logs
+*.log
+
+# Misc
+hs_err_pid*
+.mvn/timing.properties
+.mvn/wrapper/maven-wrapper.jar
